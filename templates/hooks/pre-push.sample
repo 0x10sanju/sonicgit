@@ -1,6 +1,6 @@
 #!/bin/sh
 # Blocks direct pushes to main. Remove ".sample" to enable.
-while read -r local_ref local_id remote_ref remote_id; do
+while read -r _local_ref _local_id remote_ref _remote_id; do
     if [ "$remote_ref" = "refs/heads/main" ]; then
         echo "pre-push: direct pushes to main are blocked" >&2
         exit 1
