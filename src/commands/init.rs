@@ -95,7 +95,9 @@ pub fn run() {
     if has_options
         || git_dir.exists()
         || GIT_ENV.iter().any(|name| env::var_os(name).is_some())
-        || GIT_SETTINGS.iter().any(|key| git_config(&["--get", key]).is_some())
+        || GIT_SETTINGS
+            .iter()
+            .any(|key| git_config(&["--get", key]).is_some())
     {
         fallback::run();
     }

@@ -1,4 +1,7 @@
-use std::{env, io, process::{self, Command}};
+use std::{
+    env, io,
+    process::{self, Command},
+};
 
 /// Runs the system `git` with the same arguments and exits with its result.
 ///
