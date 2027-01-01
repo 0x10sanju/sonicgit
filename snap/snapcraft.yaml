@@ -1,0 +1,18 @@
+name: sonicgit
+base: core26
+version: '0.1.0'
+summary: A Git-compatible CLI written in Rust
+description: |
+  SonicGit is a Git-compatible command-line tool written in Rust. It is a
+  drop-in replacement for Git, with the same commands, flags and exit codes.
+
+grade: devel
+confinement: classic
+
+platforms:
+  amd64:
+  arm64:
+
+parts:
+  sonicgit:
+    plugin: nil
