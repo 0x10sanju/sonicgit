@@ -1,0 +1,10 @@
+#!/bin/sh
+# Rejects an empty commit message. Remove ".sample" to enable.
+if [ -z "$1" ] || [ ! -f "$1" ]; then
+    echo "commit-msg: missing commit message file" >&2
+    exit 1
+fi
+if ! grep -v '^#' "$1" | grep -q '[^[:space:]]'; then
+    echo "commit-msg: the message is empty" >&2
+    exit 1
+fi

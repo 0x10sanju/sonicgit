@@ -1,0 +1,8 @@
+#!/bin/sh
+# Rejects pushes that delete anything. Remove ".sample" to enable.
+while read -r old new ref; do
+    case $new in
+        *[!0]*) ;;
+        *) echo "pre-receive: deleting $ref is blocked" >&2; exit 1 ;;
+    esac
+done

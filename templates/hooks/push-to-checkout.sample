@@ -1,0 +1,5 @@
+#!/bin/sh
+# Updates a clean checkout when its branch receives a push.
+# Used with receive.denyCurrentBranch=updateInstead. Remove ".sample" to enable.
+sonicgit diff --quiet && sonicgit diff --cached --quiet || exit 1
+exec sonicgit read-tree -u -m HEAD "$1"
