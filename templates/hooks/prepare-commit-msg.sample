@@ -1,6 +1,0 @@
-#!/bin/sh
-# Notes the branch name in the editor. Remove ".sample" to enable.
-if [ -z "$2" ]; then
-    branch=$(sonicgit symbolic-ref --short -q HEAD) || exit 0
-    printf '\n# Committing on branch: %s\n' "$branch" >> "$1"
-fi

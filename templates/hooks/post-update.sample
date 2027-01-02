@@ -1,3 +1,0 @@
-#!/bin/sh
-# Refreshes info for "dumb" HTTP hosting. Remove ".sample" to enable.
-exec sonicgit update-server-info
