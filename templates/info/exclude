@@ -1,5 +1,2 @@
 # Patterns listed here are ignored in this clone only and are never shared.
 # Lines that start with '#' are comments.
-# For a Rust project, you might uncomment these:
-# /target/
-# **/*.rs.bk

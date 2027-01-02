@@ -1,3 +1,0 @@
-#!/bin/sh
-# Blocks whitespace errors and conflict markers. Remove ".sample" to enable.
-exec sonicgit diff --cached --check

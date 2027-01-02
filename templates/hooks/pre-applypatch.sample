@@ -1,4 +1,0 @@
-#!/bin/sh
-# Runs pre-commit on applied patches. Remove ".sample" to enable.
-hook=$(sonicgit rev-parse --git-path hooks/pre-commit) || exit 1
-[ ! -x "$hook" ] || exec "$hook"

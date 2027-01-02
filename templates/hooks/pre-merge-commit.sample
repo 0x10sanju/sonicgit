@@ -1,4 +1,0 @@
-#!/bin/sh
-# Runs pre-commit before a merge commit. Remove ".sample" to enable.
-hook=$(sonicgit rev-parse --git-path hooks/pre-commit) || exit 1
-[ ! -x "$hook" ] || exec "$hook"

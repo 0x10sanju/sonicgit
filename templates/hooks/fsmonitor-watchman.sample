@@ -1,4 +1,0 @@
-#!/bin/sh
-# File system monitor handled by SonicGit (Watchman is not needed).
-# Remove ".sample", then set core.fsmonitor to this file's path.
-exec sonicgit fsmonitor-hook "$@"

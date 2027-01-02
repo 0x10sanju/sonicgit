@@ -1,4 +1,0 @@
-#!/bin/sh
-# Runs commit-msg on patch messages. Remove ".sample" to enable.
-hook=$(sonicgit rev-parse --git-path hooks/commit-msg) || exit 1
-[ ! -x "$hook" ] || exec "$hook" "$@"

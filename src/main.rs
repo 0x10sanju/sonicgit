@@ -1,6 +1,6 @@
 mod cli;
 mod commands;
-mod fallback;
+mod config;
 
 fn main() {
     cli::dispatch();
