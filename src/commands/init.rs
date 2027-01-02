@@ -222,14 +222,13 @@ fn init(options: &Options) -> io::Result<()> {
         .flatten();
 
     let template = template_dir(options, &config);
-    if let Some(dir) = &template {
-        if !dir.as_os_str().is_empty() && (dir.join("config").exists() || dir.join("HEAD").exists())
+    if let Some(dir) = &template
+        && !dir.as_os_str().is_empty() && (dir.join("config").exists() || dir.join("HEAD").exists())
         {
             return Err(io::Error::other(
                 "templates with 'config' or 'HEAD' are not supported yet",
             ));
         }
-    }
 
     let (git_dir, already_canonical) = prepare_git_dir(options)?;
     let existing = git_dir.join("HEAD").exists();
@@ -370,12 +369,11 @@ fn apply_shared_on_reinit(config_path: &Path, shared: Shared) -> io::Result<()> 
         core_end_idx = Some(lines.len());
     }
 
-    if !raw.is_empty() && !raw.ends_with('\n') {
-        if let Some(last) = lines.last_mut() {
+    if !raw.is_empty() && !raw.ends_with('\n')
+        && let Some(last) = lines.last_mut() {
             last.to_mut().push('\n');
             changed = true;
         }
-    }
 
     if !has_core_shared {
         changed = true;
@@ -383,18 +381,16 @@ fn apply_shared_on_reinit(config_path: &Path, shared: Shared) -> io::Result<()> 
         if !has_core_section {
             lines.insert(insert_at, Cow::Borrowed("[core]\n"));
             lines.insert(insert_at + 1, Cow::Owned(shared_line));
-            if let Some(idx) = receive_header_idx.as_mut() {
-                if *idx >= insert_at {
+            if let Some(idx) = receive_header_idx.as_mut()
+                && *idx >= insert_at {
                     *idx += 2;
                 }
-            }
         } else {
             lines.insert(insert_at, Cow::Owned(shared_line));
-            if let Some(idx) = receive_header_idx.as_mut() {
-                if *idx >= insert_at {
+            if let Some(idx) = receive_header_idx.as_mut()
+                && *idx >= insert_at {
                     *idx += 1;
                 }
-            }
         }
     }
 
@@ -467,18 +463,17 @@ fn prepare_git_dir(options: &Options) -> io::Result<(PathBuf, bool)> {
     };
 
     fs::create_dir_all(root)?;
-    if let Some(parent) = target.parent() {
-        if !parent.as_os_str().is_empty() {
+    if let Some(parent) = target.parent()
+        && !parent.as_os_str().is_empty() {
             fs::create_dir_all(parent)?;
         }
-    }
 
     let old = linked
         .map(|(p, _)| p)
         .or_else(|| dot_git.is_dir().then(|| dot_git.clone()));
 
-    if let Some(old) = old {
-        if !same_file_or_dir(&old, target) {
+    if let Some(old) = old
+        && !same_file_or_dir(&old, target) {
             if target.exists() && fs::read_dir(target)?.next().is_some() {
                 return Err(io::Error::other(format!(
                     "{} already exists and is not empty",
@@ -487,7 +482,6 @@ fn prepare_git_dir(options: &Options) -> io::Result<(PathBuf, bool)> {
             }
             move_dir_or_file(&old, target)?;
         }
-    }
 
     fs::create_dir_all(target)?;
     let target = fs::canonicalize(target)?;
@@ -528,11 +522,10 @@ fn move_dir_or_file(src: &Path, dst: &Path) -> io::Result<()> {
 fn copy_recursive(src: &Path, dst: &Path) -> io::Result<()> {
     let meta = fs::symlink_metadata(src)?;
     if meta.file_type().is_symlink() {
-        if let Some(parent) = dst.parent() {
-            if !parent.as_os_str().is_empty() {
+        if let Some(parent) = dst.parent()
+            && !parent.as_os_str().is_empty() {
                 fs::create_dir_all(parent)?;
             }
-        }
         #[cfg(unix)]
         {
             symlink(fs::read_link(src)?, dst)?;
@@ -561,11 +554,10 @@ fn copy_recursive(src: &Path, dst: &Path) -> io::Result<()> {
         return Ok(());
     }
 
-    if let Some(parent) = dst.parent() {
-        if !parent.as_os_str().is_empty() {
+    if let Some(parent) = dst.parent()
+        && !parent.as_os_str().is_empty() {
             fs::create_dir_all(parent)?;
         }
-    }
     fs::copy(src, dst)?;
     #[cfg(unix)]
     {
