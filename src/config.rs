@@ -8,12 +8,13 @@ use std::path::{Path, PathBuf};
 
 const MAX_INCLUDE_DEPTH: u8 = 10;
 
+#[derive(Default)]
 pub struct Config(Vec<(String, String)>);
 
 impl Config {
     /// Loads the system and user configuration in Git's order of precedence.
     pub fn load_global() -> Self {
-        let mut config = Config(Vec::new());
+        let mut config = Config::default();
 
         if env::var_os("GIT_CONFIG_NOSYSTEM").is_none() {
             let system = env::var_os("GIT_CONFIG_SYSTEM")

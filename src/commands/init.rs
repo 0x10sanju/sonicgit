@@ -190,6 +190,15 @@ fn lossy(value: OsString) -> String {
     value.to_string_lossy().into_owned()
 }
 
+#[inline]
+fn needs_global_config(options: &Options) -> bool {
+    options.branch.is_none()
+        || options.template.is_none()
+        || options.shared.is_none()
+        || options.object_format.is_none()
+        || options.ref_format.is_none()
+}
+
 fn init(options: &Options) -> io::Result<()> {
     if let Some(name) = UNSUPPORTED_ENV
         .iter()
@@ -198,7 +207,11 @@ fn init(options: &Options) -> io::Result<()> {
         return Err(io::Error::other(format!("{name} is not supported yet")));
     }
 
-    let config = Config::load_global();
+    let config = if needs_global_config(options) {
+        Config::load_global()
+    } else {
+        Config::default()
+    };
     check_formats(options, &config)?;
 
     let branch = options
@@ -223,12 +236,13 @@ fn init(options: &Options) -> io::Result<()> {
 
     let template = template_dir(options, &config);
     if let Some(dir) = &template
-        && !dir.as_os_str().is_empty() && (dir.join("config").exists() || dir.join("HEAD").exists())
-        {
-            return Err(io::Error::other(
-                "templates with 'config' or 'HEAD' are not supported yet",
-            ));
-        }
+        && !dir.as_os_str().is_empty()
+        && (dir.join("config").exists() || dir.join("HEAD").exists())
+    {
+        return Err(io::Error::other(
+            "templates with 'config' or 'HEAD' are not supported yet",
+        ));
+    }
 
     let (git_dir, already_canonical) = prepare_git_dir(options)?;
     let existing = git_dir.join("HEAD").exists();
@@ -236,14 +250,27 @@ fn init(options: &Options) -> io::Result<()> {
     fs::create_dir_all(&git_dir)?;
 
     match template.as_deref() {
-        None => install_embedded_templates(&git_dir)?,
+        None => install_embedded_templates(&git_dir, existing)?,
         Some(dir) if dir.as_os_str().is_empty() => {}
         Some(dir) if dir.is_dir() => copy_template_dir(dir, &git_dir)?,
         Some(dir) => eprintln!("warning: templates not found in {}", dir.display()),
     }
 
-    for dir in ["objects/info", "objects/pack", "refs/heads", "refs/tags"] {
-        fs::create_dir_all(git_dir.join(dir))?;
+    if existing {
+        for dir in ["objects/info", "objects/pack", "refs/heads", "refs/tags"] {
+            fs::create_dir_all(git_dir.join(dir))?;
+        }
+    } else {
+        for dir in [
+            "objects",
+            "objects/info",
+            "objects/pack",
+            "refs",
+            "refs/heads",
+            "refs/tags",
+        ] {
+            create_dir_if_missing(&git_dir.join(dir))?;
+        }
     }
 
     if existing {
@@ -285,6 +312,15 @@ fn init(options: &Options) -> io::Result<()> {
     }
 
     Ok(())
+}
+
+#[inline]
+fn create_dir_if_missing(path: &Path) -> io::Result<()> {
+    match fs::create_dir(path) {
+        Ok(()) => Ok(()),
+        Err(err) if err.kind() == io::ErrorKind::AlreadyExists => Ok(()),
+        Err(err) => Err(err),
+    }
 }
 
 fn parse_section_name(trimmed: &str) -> Option<&str> {
@@ -369,11 +405,13 @@ fn apply_shared_on_reinit(config_path: &Path, shared: Shared) -> io::Result<()> 
         core_end_idx = Some(lines.len());
     }
 
-    if !raw.is_empty() && !raw.ends_with('\n')
-        && let Some(last) = lines.last_mut() {
-            last.to_mut().push('\n');
-            changed = true;
-        }
+    if !raw.is_empty()
+        && !raw.ends_with('\n')
+        && let Some(last) = lines.last_mut()
+    {
+        last.to_mut().push('\n');
+        changed = true;
+    }
 
     if !has_core_shared {
         changed = true;
@@ -382,15 +420,17 @@ fn apply_shared_on_reinit(config_path: &Path, shared: Shared) -> io::Result<()> 
             lines.insert(insert_at, Cow::Borrowed("[core]\n"));
             lines.insert(insert_at + 1, Cow::Owned(shared_line));
             if let Some(idx) = receive_header_idx.as_mut()
-                && *idx >= insert_at {
-                    *idx += 2;
-                }
+                && *idx >= insert_at
+            {
+                *idx += 2;
+            }
         } else {
             lines.insert(insert_at, Cow::Owned(shared_line));
             if let Some(idx) = receive_header_idx.as_mut()
-                && *idx >= insert_at {
-                    *idx += 1;
-                }
+                && *idx >= insert_at
+            {
+                *idx += 1;
+            }
         }
     }
 
@@ -464,24 +504,26 @@ fn prepare_git_dir(options: &Options) -> io::Result<(PathBuf, bool)> {
 
     fs::create_dir_all(root)?;
     if let Some(parent) = target.parent()
-        && !parent.as_os_str().is_empty() {
-            fs::create_dir_all(parent)?;
-        }
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent)?;
+    }
 
     let old = linked
         .map(|(p, _)| p)
         .or_else(|| dot_git.is_dir().then(|| dot_git.clone()));
 
     if let Some(old) = old
-        && !same_file_or_dir(&old, target) {
-            if target.exists() && fs::read_dir(target)?.next().is_some() {
-                return Err(io::Error::other(format!(
-                    "{} already exists and is not empty",
-                    target.display()
-                )));
-            }
-            move_dir_or_file(&old, target)?;
+        && !same_file_or_dir(&old, target)
+    {
+        if target.exists() && fs::read_dir(target)?.next().is_some() {
+            return Err(io::Error::other(format!(
+                "{} already exists and is not empty",
+                target.display()
+            )));
         }
+        move_dir_or_file(&old, target)?;
+    }
 
     fs::create_dir_all(target)?;
     let target = fs::canonicalize(target)?;
@@ -523,9 +565,10 @@ fn copy_recursive(src: &Path, dst: &Path) -> io::Result<()> {
     let meta = fs::symlink_metadata(src)?;
     if meta.file_type().is_symlink() {
         if let Some(parent) = dst.parent()
-            && !parent.as_os_str().is_empty() {
-                fs::create_dir_all(parent)?;
-            }
+            && !parent.as_os_str().is_empty()
+        {
+            fs::create_dir_all(parent)?;
+        }
         #[cfg(unix)]
         {
             symlink(fs::read_link(src)?, dst)?;
@@ -555,9 +598,10 @@ fn copy_recursive(src: &Path, dst: &Path) -> io::Result<()> {
     }
 
     if let Some(parent) = dst.parent()
-        && !parent.as_os_str().is_empty() {
-            fs::create_dir_all(parent)?;
-        }
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent)?;
+    }
     fs::copy(src, dst)?;
     #[cfg(unix)]
     {
@@ -591,9 +635,13 @@ fn read_git_file(path: &Path) -> io::Result<Option<(PathBuf, bool)>> {
 fn write_config(git_dir: &Path, options: &Options, shared: Option<Shared>) -> io::Result<()> {
     let path = git_dir.join("config");
     let bare = options.bare;
-    fs::write(&path, "")?;
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .open(&path)?;
 
-    let filemode = supports_filemode(&path)?;
+    let filemode = supports_filemode(&file)?;
     let mut config = String::with_capacity(224);
     let _ = write!(
         config,
@@ -615,25 +663,26 @@ fn write_config(git_dir: &Path, options: &Options, shared: Option<Shared>) -> io
         shared.write_config(&mut config);
     }
 
-    fs::write(path, config)
+    file.write_all(config.as_bytes())
 }
 
 #[cfg(unix)]
-fn supports_filemode(path: &Path) -> io::Result<bool> {
-    let original = fs::metadata(path)?.permissions();
+fn supports_filemode(file: &fs::File) -> io::Result<bool> {
+    let original = file.metadata()?.permissions();
     let mut changed = original.clone();
     changed.set_mode(original.mode() ^ 0o100);
 
-    let probe_result = fs::set_permissions(path, changed.clone())
-        .and_then(|()| Ok(fs::metadata(path)?.permissions().mode() == changed.mode()));
+    let probe_result = file
+        .set_permissions(changed.clone())
+        .and_then(|()| Ok(file.metadata()?.permissions().mode() == changed.mode()));
 
-    fs::set_permissions(path, original)?;
+    file.set_permissions(original)?;
     probe_result
 }
 
 #[cfg(not(unix))]
 #[inline]
-fn supports_filemode(_path: &Path) -> io::Result<bool> {
+fn supports_filemode(_file: &fs::File) -> io::Result<bool> {
     Ok(false)
 }
 
@@ -772,10 +821,16 @@ fn template_dir(options: &Options, config: &Config) -> Option<PathBuf> {
         })
 }
 
-fn install_embedded_templates(git_dir: &Path) -> io::Result<()> {
+fn install_embedded_templates(git_dir: &Path, existing: bool) -> io::Result<()> {
+    let info_dir = git_dir.join("info");
     let hooks_dir = git_dir.join("hooks");
-    fs::create_dir_all(git_dir.join("info"))?;
-    fs::create_dir_all(&hooks_dir)?;
+    if existing {
+        fs::create_dir_all(&info_dir)?;
+        fs::create_dir_all(&hooks_dir)?;
+    } else {
+        create_dir_if_missing(&info_dir)?;
+        create_dir_if_missing(&hooks_dir)?;
+    }
 
     create_file_bytes(
         &git_dir.join("description"),
@@ -783,7 +838,7 @@ fn install_embedded_templates(git_dir: &Path) -> io::Result<()> {
         false,
     )?;
     create_file_bytes(
-        &git_dir.join("info/exclude"),
+        &info_dir.join("exclude"),
         TEMPLATE_INFO_EXCLUDE.as_bytes(),
         false,
     )?;
